@@ -65,6 +65,22 @@ struct RootView: View {
     @State private var patternOffsetStart: CGSize = .zero
     @State private var patternViewSize: CGSize = .zero
 
+    /// Offers to make a detector out of the selected ones. Nothing is offered
+    /// for fewer than two.
+    @ViewBuilder
+    private func detectorMathMenu(for ids: Set<DetectorConfiguration.ID>) -> some View {
+        if ids.count >= 2 {
+            Menu("Detector Math") {
+                ForEach(DetectorMath.allCases, id: \.self) { op in
+                    Button("\(op.title) Detectors") {
+                        model.addMathDetector(op, from: ids)
+                        updateVirtual()
+                    }
+                }
+            }
+        }
+    }
+
     private func detectorShapeLabel(_ shape: DetectorShape) -> String {
         switch shape {
         case .bf:
@@ -279,9 +295,10 @@ struct RootView: View {
                                     ForEach(Colormap.allCases) { Text($0.rawValue).tag($0.rawValue) }
                                 }
                                 .pickerStyle(.inline)
+                                detectorMathMenu(for: model.selectedDetectorIDs)
                             }
                         
-                        ForEach(model.detectors.filter { model.selectedDetectorIDs.contains($0.id) }) { detector in
+                        ForEach(model.overlayDetectors) { detector in
                             DetectorOverlay(
                                 shape: detector.shape,
                                 inner: detector.innerRadius,
@@ -300,7 +317,7 @@ struct RootView: View {
                                     let dr = fittedImageRect(viewSize: geo.size, imageWidth: patternW, imageHeight: patternH)
                                     let sc = min(dr.width / CGFloat(max(patternW, 1)), dr.height / CGFloat(max(patternH, 1)))
                                     let tol: CGFloat = 10
-                                    for det in model.detectors.filter({ model.selectedDetectorIDs.contains($0.id) }).reversed() {
+                                    for det in model.overlayDetectors.reversed() {
                                         let nx = det.center.x / CGFloat(max(patternW - 1, 1))
                                         let ny = 1.0 - det.center.y / CGFloat(max(patternH - 1, 1))
                                         let dc = CGPoint(x: dr.minX + nx * dr.width, y: dr.minY + ny * dr.height)
@@ -317,7 +334,16 @@ struct RootView: View {
                                         case .point: hit = dist <= tol + 2
                                         default:   hit = false
                                         }
-                                        if hit { model.selectedDetectorID = det.id; break }
+                                        if hit {
+                                            // A source of the selected math detector can be
+                                            // grabbed, but it is not selected by it: the
+                                            // image stays the math detector's while the
+                                            // source moves.
+                                            if model.selectedDetectorIDs.contains(det.id) {
+                                                model.selectedDetectorID = det.id
+                                            }
+                                            break
+                                        }
                                     }
                                 },
                                 onCenterChange: { point, interactive in
@@ -426,7 +452,16 @@ struct RootView: View {
                     .onChange(of: geo.size) { _, size in patternViewSize = size }
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .fileLoaded)) { _ in
-                    updatePattern(0, 0)
+                    // A new dataset starts with the middle probe position
+                    // selected: the corner is the least representative place
+                    // to look first, and for a non-raster scan it may not even
+                    // hold a frame.
+                    marquee = nil
+                    selectionMode = .point
+                    let column = max(0, model.imageWidth / 2)
+                    let row = max(0, model.imageHeight / 2)
+                    lastPoint = CGPoint(x: column, y: row)
+                    updatePattern(row, column)
                     updateVirtual()
                 }
                 .onReceive(NotificationCenter.default.publisher(for: .imageViewClicked)) { _ in
@@ -803,7 +838,7 @@ struct RootView: View {
                         Text(detector.name).lineLimit(1)
                     }
                     TableColumn("Shape") { (detector: DetectorConfiguration) in
-                        Text(detectorShapeLabel(detector.shape))
+                        Text(detector.math.map { $0.op.symbol } ?? detectorShapeLabel(detector.shape))
                             .foregroundStyle(.secondary)
                     }
                     .width(48)
@@ -827,6 +862,9 @@ struct RootView: View {
                     }
                     .width(44)
                 }
+                .contextMenu(forSelectionType: DetectorConfiguration.ID.self) { ids in
+                    detectorMathMenu(for: ids)
+                }
                 .tableStyle(.inset(alternatesRowBackgrounds: false))
                 .scrollContentBackground(.hidden)
                 // A definite height (not maxHeight: .infinity): the sidebar now
@@ -838,6 +876,8 @@ struct RootView: View {
                     updateVirtual()
                 }
                 .onChange(of: model.selectedDetectorIDs) { _, _ in
+                    // A range set for one image means nothing for another.
+                    model.scanRange = nil
                     updateVirtual()
                 }
                 .onChange(of: model.detectorColor) { _, _ in

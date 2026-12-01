@@ -568,7 +568,12 @@ struct RawDimsSheet: View {
         .padding(16)
         .frame(width: 340)
         .fixedSize(horizontal: false, vertical: true)
-        .background(WindowReader { hostWindow = $0 })
+        .background(WindowReader {
+            hostWindow = $0
+            // The first measurement can arrive before the window is known, in
+            // which case it was dropped; take it again now that it is.
+            syncWindowToContent()
+        })
         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
             syncWindowToContent()
         }
@@ -585,6 +590,23 @@ struct RawDimsSheet: View {
         .onAppear {
             adoptMetadataBesideFile()
             refreshPathNote()
+            settleWindowSize()
+        }
+    }
+
+    /// Re-measures a few times while the sheet is being put on screen.
+    ///
+    /// A sheet's frame is not entirely the caller's to set while it is
+    /// sliding in, and the content can finish changing (the metadata beside
+    /// the file being read, the path note appearing) before or after that. A
+    /// single measurement therefore sometimes lands at the wrong moment and
+    /// leaves the panel at the height it was first built with; measuring again
+    /// once things have settled costs nothing when it is already right.
+    private func settleWindowSize() {
+        for delay in [0.05, 0.15, 0.3, 0.6, 1.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                syncWindowToContent()
+            }
         }
     }
 
