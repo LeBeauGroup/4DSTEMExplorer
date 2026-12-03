@@ -1339,6 +1339,11 @@ final class DataViewModel: NSObject, ObservableObject {
         selectedURL = url
         // Belongs to the file being replaced, not to this one.
         importedMetadata = nil
+        // So does whatever calibration the reader found in it. EMD, ARINA and DM
+        // set this again while opening; RAW never does, so without clearing it
+        // `didFinishLoadingData` would replace the calibration chosen in the RAW
+        // panel with the previous HDF5 file's.
+        dataController.calibrations = nil
         loadErrorMessage = nil
         
         status = "Preparing to load \(url.lastPathComponent)…"
