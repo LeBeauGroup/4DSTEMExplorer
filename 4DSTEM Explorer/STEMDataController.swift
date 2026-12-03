@@ -1239,7 +1239,15 @@ class STEMDataController: NSObject {
         self.intensityCalibration = nil
         self.instrument = nil
         self.magnification = nil
-    
+        // The same goes for the HDF5-backed readers. The read path dispatches on
+        // these being set, so leaving them from an earlier EMD/py4DSTEM or ARINA
+        // file sends the next RAW, TIFF, MRC or DM file through that reader: it
+        // re-reads the old HDF5 stack into the new file's dimensions. Only the
+        // EMD and ARINA branches below set them again.
+        self.emdFile = nil
+        self.emdDataset = nil
+        self.arinaDataset = nil
+
         if isTIFF {
             dataType = .float32
             let props: [String: Any]
@@ -1262,9 +1270,6 @@ class STEMDataController: NSObject {
             
             self.imageSize = IntSize(width: Int(feiHeader!.scanSizeRight), height: Int(feiHeader!.scanSizeBottom))
         } else if isArina {
-            self.emdFile = nil
-            self.emdDataset = nil
-            self.arinaDataset = nil
             self.calibrations = nil
 
             let dataset = try ArinaReader.inspect(
@@ -1284,9 +1289,6 @@ class STEMDataController: NSObject {
             self.arinaDataset = dataset
             NSLog("[ARINA] %@ — %@", url.lastPathComponent, dataset.summary)
         } else if isEMD {
-            self.emdFile = nil
-            self.emdDataset = nil
-            self.arinaDataset = nil
             self.calibrations = nil
 
             let (dataset, file) = try EMDReader.inspect(url: url)
