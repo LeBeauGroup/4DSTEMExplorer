@@ -1,0 +1,31 @@
+<h2>Version 2.4</h2>
+
+<h3>Detector math</h3>
+<ul>
+  <li>Select two or more detectors and right-click &mdash; in the detector list or on the
+      pattern &mdash; to Add, Subtract or Multiply them into a new detector. It is built from
+      the detectors' masks, so it integrates, or takes a centre of mass or DPC, like any other.</li>
+  <li>The new detector stays connected to the ones it was made from: move or resize a source
+      and it follows. While it is selected the source outlines stay on the pattern, so they
+      can still be dragged, and the image remains the combined one as you do.</li>
+  <li>Removing a detector also removes any detector built from it.</li>
+</ul>
+
+<h3>Display</h3>
+<ul>
+  <li>The histogram stays available when several detectors are selected. It shows their values
+      together, and the black and white points you set apply to every detector in the blend.</li>
+  <li>A newly opened dataset starts with the middle probe position selected, rather than the
+      corner.</li>
+  <li>The pattern and scan image no longer carry extra system items, such as Ask Siri, in
+      their right-click menu.</li>
+</ul>
+
+<h3>Opening files</h3>
+<ul>
+  <li>Opening a RAW, TIFF, MRC or DM file after an EMD or py4DSTEM file no longer re-reads the
+      old file's data into the new file's dimensions, and no longer carries its calibration
+      across.</li>
+  <li>The RAW scan dimensions panel re-measures its contents as it appears, so it is less
+      likely to open at the wrong height.</li>
+</ul>
